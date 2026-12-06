@@ -1,0 +1,12 @@
+
+{
+  "expo": {
+    "name": "MarksAcademy",
+    "slug": "marksacademy",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "platforms": ["android", "ios", "web"]
+  }
+}
