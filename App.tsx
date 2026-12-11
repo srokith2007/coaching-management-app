@@ -12,12 +12,14 @@ import TimetableScreen from './src/screens/TimetableScreen';
 import FeesScreen from './src/screens/FeesScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import { colors } from './src/utils/theme';
+import ExamsScreen from './src/screens/ExamsScreen';
 
 type TabParamList = {
   Home: undefined;
   Students: undefined;
   Timetable: undefined;
   Fees: undefined;
+  Exams: undefined;
   Settings: undefined;
 };
 
@@ -30,6 +32,7 @@ const ICONS: Record<keyof TabParamList, { on: IconName; off: IconName }> = {
   Students: { on: 'people', off: 'people-outline' },
   Timetable: { on: 'calendar', off: 'calendar-outline' },
   Fees: { on: 'wallet', off: 'wallet-outline' },
+  Exams: { on: 'school', off: 'school-outline' },
   Settings: { on: 'settings', off: 'settings-outline' },
 };
 
@@ -94,6 +97,7 @@ export default function App() {
           <Tab.Screen name="Students" component={StudentsScreen} />
           <Tab.Screen name="Timetable" component={TimetableScreen} />
           <Tab.Screen name="Fees" component={FeesScreen} />
+          <Tab.Screen name="Exams" component={ExamsScreen} />
           <Tab.Screen name="Settings" component={SettingsScreen} />
         </Tab.Navigator>
       </NavigationContainer>

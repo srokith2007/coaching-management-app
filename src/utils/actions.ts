@@ -1,10 +1,11 @@
-import { File } from 'expo-file-system';
+import { File, Paths } from 'expo-file-system';
 import { Alert, Linking } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
+import { Platform } from 'react-native';
 import {
   exportAllTables,
   getReceiptData,
@@ -24,6 +25,7 @@ import type {
   TimetableSlotView,
 } from '../types';
 import { DAYS } from '../types';
+
 
 /* -------------------------------- formatting ------------------------------ */
 
@@ -191,16 +193,46 @@ export async function shareReceipt(paymentId: number): Promise<void> {
   </table>
   <div class="foot">This is a computer-generated receipt. Thank you!</div>
 </body></html>`;
-    const { uri } = await Print.printToFileAsync({ html });
-    if (!(await Sharing.isAvailableAsync())) {
-      Alert.alert('Sharing unavailable', 'Sharing is not available on this device.');
-      return;
-    }
-    await Sharing.shareAsync(uri, {
-      mimeType: 'application/pdf',
-      dialogTitle: `Receipt ${data.receipt_no}`,
-      UTI: 'com.adobe.pdf',
-    });
+   if (Platform.OS === 'web') {
+  const blob = new Blob([html], { type: 'text/html' });
+  const url = URL.createObjectURL(blob);
+
+  const printWindow = window.open(url, '_blank');
+
+  if (!printWindow) {
+    URL.revokeObjectURL(url);
+    Alert.alert('Popup blocked', 'Allow popups for MarksAcademy and try again.');
+    return;
+  }
+
+  printWindow.onload = () => {
+    printWindow.print();
+    URL.revokeObjectURL(url);
+  };
+
+  return;
+}
+
+// Android PDF generation
+const { base64 } = await Print.printToFileAsync({
+  html,
+  base64: true,
+});
+
+if (!base64) throw new Error('Could not generate PDF data.');
+
+const pdfFile = new File(Paths.cache, `Receipt_${data.receipt_no}.pdf`);
+
+if (pdfFile.exists) pdfFile.delete();
+pdfFile.create();
+
+const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
+await pdfFile.write(bytes);
+
+await Sharing.shareAsync(pdfFile.uri, {
+  mimeType: 'application/pdf',
+  dialogTitle: `Receipt ${data.receipt_no}`,
+});
   } catch (e) {
     Alert.alert('Receipt failed', e instanceof Error ? e.message : 'Could not create the receipt.');
   }

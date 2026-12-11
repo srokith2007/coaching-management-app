@@ -141,6 +141,27 @@ CREATE TABLE IF NOT EXISTS fee_payments (
 CREATE INDEX IF NOT EXISTS idx_attendance_batch_date ON attendance (batch_id, date);
 CREATE INDEX IF NOT EXISTS idx_fee_month ON fee_records (month_year);
 CREATE INDEX IF NOT EXISTS idx_timetable_day ON timetable (day_of_week);
+CREATE TABLE IF NOT EXISTS exams (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  batch_id INTEGER NOT NULL,
+  subject TEXT NOT NULL,
+  exam_date TEXT NOT NULL,
+  max_marks REAL NOT NULL,
+  pass_marks REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS exam_marks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  exam_id INTEGER NOT NULL,
+  student_id INTEGER NOT NULL,
+  marks_obtained REAL NOT NULL,
+  UNIQUE (exam_id, student_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_exams_batch ON exams (batch_id);
+CREATE INDEX IF NOT EXISTS idx_exam_marks_exam ON exam_marks (exam_id);
+CREATE INDEX IF NOT EXISTS idx_exam_marks_student ON exam_marks (student_id);
 `;
 
 export async function initDatabase(): Promise<void> {
@@ -695,4 +716,100 @@ export async function restoreAllTables(backup: BackupFile): Promise<void> {
     }
   });
   await generateMonthlyFees();
+}
+export type Exam = {
+  id: number;
+  name: string;
+  batch_id: number;
+  subject: string;
+  exam_date: string;
+  max_marks: number;
+  pass_marks: number;
+};
+
+export type ExamInput = Omit<Exam, 'id'> & {
+  id?: number;
+};
+
+export type ExamMark = {
+  id: number;
+  exam_id: number;
+  student_id: number;
+  marks_obtained: number;
+};
+
+export async function getExams(batchId?: number): Promise<Exam[]> {
+  const db = await getDb();
+
+  if (batchId !== undefined) {
+    return db.getAllAsync<Exam>(
+      'SELECT * FROM exams WHERE batch_id = ? ORDER BY exam_date DESC',
+      [batchId]
+    );
+  }
+
+  return db.getAllAsync<Exam>(
+    'SELECT * FROM exams ORDER BY exam_date DESC'
+  );
+}
+
+export async function saveExam(exam: ExamInput): Promise<void> {
+  const db = await getDb();
+
+  if (exam.id === undefined) {
+    await db.runAsync(
+      `INSERT INTO exams
+       (name, batch_id, subject, exam_date, max_marks, pass_marks)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        exam.name,
+        exam.batch_id,
+        exam.subject,
+        exam.exam_date,
+        exam.max_marks,
+        exam.pass_marks,
+      ]
+    );
+  } else {
+    await db.runAsync(
+      `UPDATE exams SET
+       name = ?, batch_id = ?, subject = ?, exam_date = ?,
+       max_marks = ?, pass_marks = ?
+       WHERE id = ?`,
+      [
+        exam.name,
+        exam.batch_id,
+        exam.subject,
+        exam.exam_date,
+        exam.max_marks,
+        exam.pass_marks,
+        exam.id,
+      ]
+    );
+  }
+}
+
+export async function getExamMarks(examId: number): Promise<ExamMark[]> {
+  const db = await getDb();
+
+  return db.getAllAsync<ExamMark>(
+    'SELECT * FROM exam_marks WHERE exam_id = ?',
+    [examId]
+  );
+}
+
+export async function saveExamMark(
+  examId: number,
+  studentId: number,
+  marks: number
+): Promise<void> {
+  const db = await getDb();
+
+  await db.runAsync(
+    `INSERT INTO exam_marks (exam_id, student_id, marks_obtained)
+     VALUES (?, ?, ?)
+     ON CONFLICT(exam_id, student_id)
+     DO UPDATE SET marks_obtained = excluded.marks_obtained`,
+    [examId, studentId, marks]
+  );
 }
